@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Detector de gestos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg:       #f9f9f7;
+            --white:    #ffffff;
+            --ink:      #18181b;
+            --ink-2:    #52525b;
+            --ink-3:    #a1a1aa;
+            --border:   #e4e4e7;
+            --accent:   #e05c2a;
+            --accent-2: #fff0eb;
+            --teal:     #0d9488;
+            --teal-bg:  #f0fdfa;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            height: 100vh;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            grid-template-rows: 58px 1fr 46px;
+        }
+
+        /* ── Nav ── */
+        nav {
+            grid-column: 1 / -1;
+            background: var(--white);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.75rem;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .logo-icono {
+            width: 28px;
+            height: 28px;
+            background: var(--ink);
+            border-radius: 7px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+        }
+
+        .logo-texto {
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: var(--ink);
+        }
+
+        .logo-texto span {
+            color: var(--accent);
+        }
+
+        .nav-pills {
+            display: flex;
+            gap: 0.15rem;
+            background: var(--bg);
+            padding: 0.25rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .pill {
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--ink-3);
+            padding: 0.28rem 0.75rem;
+            border-radius: 5px;
+            cursor: default;
+        }
+
+        .pill.activo {
+            background: var(--white);
+            color: var(--ink);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .nav-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.65rem;
+            color: var(--ink-3);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            padding: 0.3rem 0.7rem;
+            border-radius: 20px;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--teal);
+            animation: latido 2s ease-in-out infinite;
+        }
+
+        @keyframes latido {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.2; }
+        }
+
+        /* ── Área principal ── */
+        .main {
+            padding: 1.25rem 1.5rem 1.25rem 1.75rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.85rem;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .main-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .main-titulo {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--ink-3);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .cam-tag {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.62rem;
+            color: var(--ink-3);
+        }
+
+        .video-wrap {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #0e0e0e;
+            border: 1px solid var(--border);
+            box-shadow:
+                0 0 0 4px rgba(0,0,0,0.03),
+                0 8px 32px rgba(0,0,0,0.10),
+                0 2px 6px rgba(0,0,0,0.06);
+        }
+
+        video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+
+        canvas { display: none; }
+
+        .video-ui {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        /* Esquinas finas */
+        .esq {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: rgba(255,255,255,0.55);
+            border-style: solid;
+        }
+        .esq.tl { top: 12px; left: 12px;    border-width: 2px 0 0 2px; border-radius: 3px 0 0 0; }
+        .esq.tr { top: 12px; right: 12px;   border-width: 2px 2px 0 0; border-radius: 0 3px 0 0; }
+        .esq.bl { bottom: 12px; left: 12px;  border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+        .esq.br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; }
+
+        .vid-gesto {
+            position: absolute;
+            bottom: 1.1rem;
+            left: 1.2rem;
+            font-size: 2.4rem;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1;
+            letter-spacing: -1px;
+            text-shadow: 0 2px 20px rgba(0,0,0,0.5);
+            transition: opacity 0.15s;
+        }
+
+        .vid-gesto.vacio {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 400;
+            letter-spacing: 0;
+            color: rgba(255,255,255,0.22);
+        }
+
+        .vid-meta {
+            position: absolute;
+            top: 0.9rem;
+            right: 0.9rem;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.56rem;
+            color: rgba(255,255,255,0.20);
+            text-align: right;
+            line-height: 1.9;
+        }
+
+        .vid-live {
+            position: absolute;
+            top: 0.9rem;
+            left: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.10);
+            border-radius: 20px;
+            padding: 0.22rem 0.6rem;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.58rem;
+            color: rgba(255,255,255,0.75);
+        }
+
+        .vid-live .dot-live {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: latido 1.5s ease-in-out infinite;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            border-left: 1px solid var(--border);
+            background: var(--white);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sb-bloque {
+            padding: 1.2rem 1.3rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sb-label {
+            font-size: 0.62rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--ink-3);
+            margin-bottom: 0.8rem;
+        }
+
+        /* Gesto destacado */
+        .gesto-display {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .gesto-emoji-grande {
+            font-size: 2rem;
+            line-height: 1;
+            width: 48px;
+            height: 48px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .gesto-emoji-grande.activo {
+            background: var(--accent-2);
+            border-color: #e05c2a40;
+        }
+
+        .gesto-info-txt {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+
+        .gesto-nombre-grande {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--ink);
+            letter-spacing: -0.3px;
+        }
+
+        .gesto-nombre-grande.vacio {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--ink-3);
+        }
+
+        .gesto-sub {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.6rem;
+            color: var(--ink-3);
+        }
+
+        /* Grid de gestos */
+        .gestos-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+
+        .gesto-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.55rem 0.3rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            cursor: default;
+            transition: all 0.12s;
+        }
+
+        .gesto-card.activo {
+            background: var(--teal-bg);
+            border-color: #0d948840;
+        }
+
+        .gesto-card-emoji {
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+
+        .gesto-card-nombre {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--ink-2);
+            text-align: center;
+        }
+
+        .gesto-card.activo .gesto-card-nombre { color: var(--teal); }
+
+        .gesto-card-chip {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.55rem;
+            color: var(--ink-3);
+            background: var(--white);
+            border: 1px solid var(--border);
+            padding: 0.1rem 0.35rem;
+            border-radius: 3px;
+        }
+
+        .gesto-card.activo .gesto-card-chip {
+            background: var(--teal);
+            color: #fff;
+            border-color: var(--teal);
+        }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .stat {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.6rem 0.7rem;
+        }
+
+        .stat-k {
+            font-size: 0.58rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: var(--ink-3);
+            margin-bottom: 0.2rem;
+        }
+
+        .stat-v {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .spacer { flex: 1; }
+
+        .sb-accion {
+            padding: 1rem 1.3rem;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 0.62rem;
+            background: var(--ink);
+            color: #fff;
+            border: 1.5px solid var(--ink);
+            border-radius: 8px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s, background 0.15s, color 0.15s;
+        }
+
+        .btn:hover { opacity: 0.8; }
+
+        .btn.pausado {
+            background: transparent;
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        /* ── Footer ── */
+        footer {
+            grid-column: 1 / -1;
+            background: var(--white);
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.75rem;
+        }
+
+        footer p {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.62rem;
+            color: var(--ink-3);
+        }
+
+        footer .ok   { color: var(--teal); }
+        footer .stop { color: var(--accent); }
+    </style>
+</head>
+
+<body>
+
+    <nav>
+        <div class="logo">
+            <div class="logo-icono">✋</div>
+            <span class="logo-texto">gesto<span>.</span>ia</span>
+        </div>
+        <div class="nav-pills">
+            <div class="pill activo">Detector</div>
+            <div class="pill">Modelo</div>
+            <div class="pill">Datos</div>
+        </div>
+        <div class="nav-badge">
+            <div class="dot"></div>
+            <span id="nav-estado">en vivo</span>
+        </div>
+    </nav>
+
+    <section class="main">
+        <div class="main-header">
+            <span class="main-titulo">Entrada de cámara</span>
+            <span class="cam-tag" id="cam-res">— × —</span>
+        </div>
+        <div class="video-wrap">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas"></canvas>
+            <div class="video-ui">
+                <div class="esq tl"></div>
+                <div class="esq tr"></div>
+                <div class="esq bl"></div>
+                <div class="esq br"></div>
+                <div class="vid-live"><span class="dot-live"></span>LIVE</div>
+                <div class="vid-gesto vacio" id="vid-gesto">sin mano</div>
+                <div class="vid-meta">RandomForest<br>MediaPipe Hands</div>
+            </div>
+        </div>
+    </section>
+
+    <aside class="sidebar">
+
+        <div class="sb-bloque">
+            <div class="sb-label">Detectando</div>
+            <div class="gesto-display">
+                <div class="gesto-emoji-grande" id="gesto-emoji">🤚</div>
+                <div class="gesto-info-txt">
+                    <div class="gesto-nombre-grande vacio" id="gesto-nombre">Sin mano</div>
+                    <div class="gesto-sub" id="gesto-codigo">—</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sb-bloque">
+            <div class="sb-label">Gestos disponibles</div>
+            <div class="gestos-grid">
+                <div class="gesto-card" data-gesto="cero">
+                    <span class="gesto-card-emoji">🤙</span>
+                    <span class="gesto-card-nombre">Cero</span>
+                    <span class="gesto-card-chip">cero</span>
+                </div>
+                <div class="gesto-card" data-gesto="uno">
+                    <span class="gesto-card-emoji">☝️</span>
+                    <span class="gesto-card-nombre">Uno</span>
+                    <span class="gesto-card-chip">uno</span>
+                </div>
+                <div class="gesto-card" data-gesto="dos">
+                    <span class="gesto-card-emoji">✌️</span>
+                    <span class="gesto-card-nombre">Dos</span>
+                    <span class="gesto-card-chip">dos</span>
+                </div>
+                <div class="gesto-card" data-gesto="tres">
+                    <span class="gesto-card-emoji">🤟</span>
+                    <span class="gesto-card-nombre">Tres</span>
+                    <span class="gesto-card-chip">tres</span>
+                </div>
+                <div class="gesto-card" data-gesto="cuatro">
+                    <span class="gesto-card-emoji">🖖</span>
+                    <span class="gesto-card-nombre">Cuatro</span>
+                    <span class="gesto-card-chip">cuatro</span>
+                </div>
+                <div class="gesto-card" data-gesto="cinco">
+                    <span class="gesto-card-emoji">🖐️</span>
+                    <span class="gesto-card-nombre">Cinco</span>
+                    <span class="gesto-card-chip">cinco</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sb-bloque">
+            <div class="sb-label">Modelo</div>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-k">Algoritmo</div>
+                    <div class="stat-v">R. Forest</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-k">Precisión</div>
+                    <div class="stat-v">98.9 %</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-k">Landmarks</div>
+                    <div class="stat-v">21 pts</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-k">Transporte</div>
+                    <div class="stat-v">WS</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="spacer"></div>
+
+        <div class="sb-accion">
+            <button class="btn" id="btn" onclick="toggleCamara()">Pausar cámara</button>
+        </div>
+
+    </aside>
+
+    <footer>
+        <p>gesto.ia · v1.0 · RandomForest + MediaPipe</p>
+        <p class="ok" id="footer-estado">● sistema activo</p>
+    </footer>
+
+    <script>
+        const video        = document.getElementById("video");
+        const canvas       = document.getElementById("canvas");
+        const ctx          = canvas.getContext("2d");
+        const vidGesto     = document.getElementById("vid-gesto");
+        const gestoNombre  = document.getElementById("gesto-nombre");
+        const gestoCodigo  = document.getElementById("gesto-codigo");
+        const gestoEmoji   = document.getElementById("gesto-emoji");
+        const camRes       = document.getElementById("cam-res");
+        const navEstado    = document.getElementById("nav-estado");
+        const footerEstado = document.getElementById("footer-estado");
+
+        let activo   = true;
+        let ws       = null;
+        let enviando = false;
+        let timeoutId = null;
+
+        const gestosMap = {
+            "cero":   { nombre: "Cero",   emoji: "🤙" },
+            "uno":    { nombre: "Uno",    emoji: "☝️" },
+            "dos":    { nombre: "Dos",    emoji: "✌️" },
+            "tres":   { nombre: "Tres",   emoji: "🤟" },
+            "cuatro": { nombre: "Cuatro", emoji: "🖖" },
+            "cinco":  { nombre: "Cinco",  emoji: "🖐️" },
+            "open":   { nombre: "Abierta", emoji: "A"},
+            "fist":   { nombre: "Puño", emoji: "P"}
+        };
+
+        async function iniciarCamara() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                video.addEventListener("loadedmetadata", () => {
+                    camRes.textContent = `${video.videoWidth} × ${video.videoHeight}`;
+                });
+            } catch (err) {
+                gestoNombre.textContent = "Sin acceso a cámara";
+                console.error(err);
+            }
+        }
+
+        function conectarWS() {
+            ws = new WebSocket(`ws://${location.host}/ws`);
+
+            ws.onopen = () => {
+                navEstado.textContent    = "en vivo";
+                footerEstado.textContent = "● sistema activo";
+                footerEstado.className   = "ok";
+                requestAnimationFrame(loop);
+            };
+
+            ws.onmessage = (e) => {
+                clearTimeout(timeoutId);
+                actualizarGesto(e.data);
+                enviando = false;
+            };
+
+            ws.onclose = () => {
+                navEstado.textContent    = "desconectado";
+                footerEstado.textContent = "○ sin conexión";
+                footerEstado.className   = "";
+            };
+        }
+
+        function loop() {
+            if (!activo || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            if (!enviando && video.readyState >= 2) {
+                canvas.width  = video.videoWidth;
+                canvas.height = video.videoHeight;
+                ctx.drawImage(video, 0, 0);
+                ws.send(canvas.toDataURL("image/jpeg", 0.7));
+                enviando = true;
+                timeoutId = setTimeout(() => { enviando = false; }, 2000);
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        function actualizarGesto(gesto) {
+            const esVacio = gesto === "No hand";
+            const info    = gestosMap[gesto];
+            
+
+            // Overlay en video
+            vidGesto.textContent = esVacio ? "sin mano" : info.nombre;
+            vidGesto.className   = "vid-gesto" + (esVacio ? " vacio" : "");
+
+            // Panel lateral
+            gestoNombre.textContent = esVacio ? "Sin mano" : info.nombre;
+            gestoNombre.className   = "gesto-nombre-grande" + (esVacio ? " vacio" : "");
+            gestoCodigo.textContent = esVacio ? "—" : gesto;
+            gestoEmoji.textContent  = esVacio ? "🤚" : info.emoji;
+            gestoEmoji.className    = "gesto-emoji-grande" + (esVacio ? "" : " activo");
+
+            // Grid de gestos
+            document.querySelectorAll(".gesto-card").forEach(el => {
+                el.classList.toggle("activo", el.dataset.gesto === gesto);
+            });
+        }
+
+        function toggleCamara() {
+            const btn = document.getElementById("btn");
+            activo = !activo;
+
+            if (activo) {
+                btn.textContent      = "Pausar cámara";
+                btn.classList.remove("pausado");
+                navEstado.textContent    = "en vivo";
+                footerEstado.textContent = "● sistema activo";
+                footerEstado.className   = "ok";
+                requestAnimationFrame(loop);
+            } else {
+                btn.textContent      = "Reanudar cámara";
+                btn.classList.add("pausado");
+                navEstado.textContent    = "pausado";
+                footerEstado.textContent = "○ sistema pausado";
+                footerEstado.className   = "stop";
+                actualizarGesto("No hand");
+            }
+        }
+
+        iniciarCamara().then(conectarWS);
+    </script>
+
+</body>
+
+</html>

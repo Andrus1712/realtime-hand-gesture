@@ -6,13 +6,13 @@ Reconocimiento de gestos de mano en tiempo real usando **MediaPipe**, **scikit-l
 
 ### Recolección y entrenamiento
 
-<!-- Agrega aquí un GIF mostrando la recolección de datos y el entrenamiento del modelo -->
-![Training demo](assets/training.gif)
+<!-- Reemplaza la URL con la que genera GitHub al subir el .mp4 en un issue -->
+![Training demo](assets/training_opt.gif)
 
 ### Predicción en tiempo real
 
-<!-- Agrega aquí un GIF mostrando la predicción en tiempo real desde el navegador o la cámara -->
-![Prediction demo](assets/prediction.gif)
+<!-- Reemplaza la URL con la que genera GitHub al subir el .mp4 en un issue -->
+![Prediction demo](assets/prediction_opt.gif)
 
 ## Gestos soportados
 
